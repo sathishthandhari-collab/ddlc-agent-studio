@@ -1,4 +1,4 @@
-"""Unit tests for Chainlit UI gate handlers, Coordinator stream bridge, telemetry, and routing."""
+"""Unit tests for Streamlit UI gate handlers, Coordinator stream bridge, telemetry, and routing."""
 
 from __future__ import annotations
 
@@ -177,99 +177,152 @@ def test_render_gate_prompt_covers_all_five_gate_types(tmp_path: Path) -> None:
 
 
 # ---------------------------------------------------------------------------
-# Interactive Gate Handlers (Mocked Chainlit AskActionMessage / AskUserMessage)
+# Interactive Gate Handlers (Mocked Streamlit Widgets & Session State)
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.asyncio
-async def test_interactive_gates_all_decisions_and_timeout(
+def test_interactive_gates_all_decisions_and_timeout(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
-    sent_messages: list[str] = []
-    action_queue: list[Optional[dict[str, Any]]] = []
-    text_queue: list[Optional[dict[str, Any]]] = []
+    session_state: dict[str, Any] = {}
+    rendered_markdown: list[str] = []
+    rendered_code: list[str] = []
+    clicked_keys: set[str] = set()
+    form_submitted = False
+    text_area_value = ""
 
-    class _FakeAskAction:
-        def __init__(self, **kwargs: Any) -> None:
-            self.kwargs = kwargs
-
-        async def send(self) -> Optional[dict[str, Any]]:
-            assert self.kwargs["timeout"] == ui_gates.DEFAULT_GATE_TIMEOUT_SECONDS
-            return action_queue.pop(0) if action_queue else None
-
-    class _FakeAskUser:
-        def __init__(self, **kwargs: Any) -> None:
-            self.kwargs = kwargs
-
-        async def send(self) -> Optional[dict[str, Any]]:
-            return text_queue.pop(0) if text_queue else None
-
-    class _FakeMessage:
-        def __init__(self, content: str = "", **_: Any) -> None:
-            self.content = content
-
-        async def send(self) -> Any:
-            sent_messages.append(self.content)
+    class _NoOpCtx:
+        def __enter__(self) -> "_NoOpCtx":
             return self
 
-    monkeypatch.setattr(ui_gates.cl, "AskActionMessage", _FakeAskAction)
-    monkeypatch.setattr(ui_gates.cl, "AskUserMessage", _FakeAskUser)
-    monkeypatch.setattr(ui_gates.cl, "Message", _FakeMessage)
+        def __exit__(self, *args: Any) -> bool:
+            return False
 
-    # Gate 1: answer questions, then timeout
-    action_queue.extend([{"name": "answer_questions"}, None])
-    text_queue.append({"output": "q1: hash_pii"})
-    res1 = await ui_gates.handle_gate_interrupt(
-        {
-            "gate": "clarification",
-            "questions": [{"question_id": "q1", "question": "PII strategy?"}],
-        },
-        reviewer="alice",
-    )
+    class _FakeCol:
+        def button(self, _label: str, *, key: str = "", **_: Any) -> bool:
+            return key in clicked_keys
+
+    class _FakeSt:
+        def __init__(self) -> None:
+            self.session_state = session_state
+
+        def markdown(self, text: str, **_: Any) -> None:
+            rendered_markdown.append(str(text))
+
+        def caption(self, text: str, **_: Any) -> None:
+            rendered_markdown.append(str(text))
+
+        def code(self, body: str, **_: Any) -> None:
+            rendered_code.append(str(body))
+
+        def columns(self, count: int) -> list[_FakeCol]:
+            return [_FakeCol() for _ in range(count)]
+
+        def button(self, _label: str, *, key: str = "", **_: Any) -> bool:
+            return key in clicked_keys
+
+        def expander(self, _label: str, **_: Any) -> _NoOpCtx:
+            return _NoOpCtx()
+
+        def form(self, *, key: str = "", **_: Any) -> _NoOpCtx:  # noqa: ARG002
+            return _NoOpCtx()
+
+        def text_area(self, _label: str, **_: Any) -> str:
+            return text_area_value
+
+        def form_submit_button(self, _label: str, **_: Any) -> bool:
+            return form_submitted
+
+    monkeypatch.setattr(ui_gates, "st", _FakeSt())
+
+    # Pending state (no button clicked yet) returns None cleanly
+    clarify_payload = {
+        "gate": "clarification",
+        "questions": [{"question_id": "q1", "question": "PII strategy?"}],
+    }
+    assert ui_gates.handle_gate_interrupt(clarify_payload, reviewer="alice") is None
+
+    # Gate 1: click Answer Questions -> renders form -> submit answers
+    clicked_keys = {"gate_clarify_answer"}
+    assert ui_gates.handle_gate_interrupt(clarify_payload, reviewer="alice") is None
+    assert session_state.get("gate_clarify_show_form") is True
+
+    clicked_keys.clear()
+    form_submitted = True
+    text_area_value = "q1: hash_pii"
+    res1 = ui_gates.handle_gate_interrupt(clarify_payload, reviewer="alice")
     assert res1 == {"decision": "approved", "answers": {"q1": "hash_pii"}, "reviewer": "alice", "feedback": None}
-    assert (
-        await ui_gates.handle_gate_interrupt({"gate": "clarification", "questions": []})
-    ) is None
+
+    # Gate 1: approve defaults directly
+    session_state.clear()
+    form_submitted = False
+    clicked_keys = {"gate_clarify_approve"}
+    res1_def = ui_gates.handle_gate_interrupt(clarify_payload, reviewer="alice")
+    assert res1_def == {"decision": "approved", "answers": {}, "reviewer": "alice", "feedback": None}
 
     # Gate 1b: revise with feedback, then override
-    action_queue.extend([{"name": "revise"}, {"name": "approved"}])
-    text_queue.append({"output": "Use sqlglot instead"})
-    assert await ui_gates.handle_gate_interrupt({"gate": "feasibility_escalation"}, reviewer="bob") == {
+    session_state.clear()
+    clicked_keys = {"gate_feasibility_revise"}
+    assert ui_gates.handle_gate_interrupt({"gate": "feasibility_escalation"}, reviewer="bob") is None
+    clicked_keys.clear()
+    form_submitted = True
+    text_area_value = "Use sqlglot instead"
+    assert ui_gates.handle_gate_interrupt({"gate": "feasibility_escalation"}, reviewer="bob") == {
         "decision": "revise",
         "reviewer": "bob",
         "feedback": "Use sqlglot instead",
     }
-    res1b_override = await ui_gates.handle_gate_interrupt({"gate": "feasibility_escalation"}, reviewer="bob")
+    form_submitted = False
+    clicked_keys = {"gate_feasibility_approve"}
+    res1b_override = ui_gates.handle_gate_interrupt({"gate": "feasibility_escalation"}, reviewer="bob")
     assert res1b_override is not None and res1b_override["decision"] == "approved"
 
     # Gate 2: escalate with feedback
-    action_queue.append({"name": "escalate"})
-    text_queue.append({"output": "Need clarified SLA"})
-    assert await ui_gates.handle_gate_interrupt({"gate": "architecture_review"}, reviewer="carol") == {
+    session_state.clear()
+    clicked_keys = {"gate_arch_escalate"}
+    assert ui_gates.handle_gate_interrupt({"gate": "architecture_review"}, reviewer="carol") is None
+    clicked_keys.clear()
+    form_submitted = True
+    text_area_value = "Need clarified SLA"
+    assert ui_gates.handle_gate_interrupt({"gate": "architecture_review"}, reviewer="carol") == {
         "decision": "escalate",
         "reviewer": "carol",
         "feedback": "Need clarified SLA",
     }
 
     # Gate 3: inspect YAML first, then approve
+    session_state.clear()
+    form_submitted = False
     impl_dir = tmp_path / "impl_docs"
     impl_dir.mkdir()
     (impl_dir / "agent.yaml").write_text("agent:\n  name: demo\n", encoding="utf-8")
-    action_queue.extend([{"name": "inspect_yaml"}, {"name": "approved"}])
-    res3 = await ui_gates.handle_gate_interrupt(
+    clicked_keys = {"gate_impl_inspect"}
+    assert ui_gates.handle_gate_interrupt(
+        {"gate": "impl_doc_review", "storage_uri": impl_dir.as_uri()},
+        reviewer="dave",
+    ) is None
+    assert any("name: demo" in code for code in rendered_code)
+
+    clicked_keys = {"gate_impl_approve"}
+    res3 = ui_gates.handle_gate_interrupt(
         {"gate": "impl_doc_review", "storage_uri": impl_dir.as_uri()},
         reviewer="dave",
     )
     assert res3 == {"decision": "approved", "reviewer": "dave", "feedback": None}
-    assert any("agent.yaml" in msg for msg in sent_messages)
 
     # Gate 4: approve (re-validate) and revise
-    action_queue.extend([{"name": "approved"}, {"name": "revise"}])
-    text_queue.append({"output": "Fix import in src/tools.py"})
-    res4_ok = await ui_gates.handle_gate_interrupt({"gate": "build_escalation"}, reviewer="erin")
+    session_state.clear()
+    clicked_keys = {"gate_build_approve"}
+    res4_ok = ui_gates.handle_gate_interrupt({"gate": "build_escalation"}, reviewer="erin")
     assert res4_ok is not None and res4_ok["decision"] == "approved"
-    assert await ui_gates.handle_gate_interrupt({"gate": "build_escalation"}, reviewer="erin") == {
+
+    clicked_keys = {"gate_build_revise"}
+    assert ui_gates.handle_gate_interrupt({"gate": "build_escalation"}, reviewer="erin") is None
+    clicked_keys.clear()
+    form_submitted = True
+    text_area_value = "Fix import in src/tools.py"
+    assert ui_gates.handle_gate_interrupt({"gate": "build_escalation"}, reviewer="erin") == {
         "decision": "revise",
         "reviewer": "erin",
         "feedback": "Fix import in src/tools.py",
@@ -754,11 +807,15 @@ def test_app_routing_discovery_and_canonical_spec_helpers(tmp_path: Path) -> Non
     }
     assert ui_app.classify_user_input("Random chatter")["kind"] == "guidance"
 
-    # File upload element extraction
-    spec_file = tmp_path / "my_spec.yaml"
-    spec_file.write_text("agent:\n  name: file_agent\nstages: []\n", encoding="utf-8")
-    extracted = ui_app.extract_yaml_from_elements([SimpleNamespace(name="my_spec.yaml", path=str(spec_file), content=None)])
+    # Streamlit file upload extraction
+    uploaded = SimpleNamespace(
+        name="my_spec.yaml",
+        getvalue=lambda: b"agent:\n  name: file_agent\nstages: []\n",
+    )
+    extracted = ui_app.extract_yaml_from_upload(uploaded)
     assert extracted is not None and extracted[0] == "my_spec.yaml"
+    assert "file_agent" in extracted[1]
+    assert ui_app.extract_yaml_from_upload(SimpleNamespace(name="readme.txt", getvalue=lambda: b"hi")) is None
 
     # Canonical reference spec check + module entrypoint import
     raw_canon, canon_dict = ui_app.load_canonical_reference_spec()

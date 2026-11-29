@@ -1,22 +1,22 @@
-"""Module entrypoint launching Chainlit with WindowsSelectorEventLoopPolicy when on Windows."""
+"""Module entrypoint launching Streamlit with optional host/port overrides."""
 
 from __future__ import annotations
 
-import asyncio
 import sys
 from pathlib import Path
 
 
 def main(argv: list[str] | None = None) -> None:
-    """Launch ``chainlit run src/ui/app.py`` after applying Windows SelectorEventLoopPolicy."""
-    if sys.platform.startswith("win"):
-        asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
-
-    from chainlit.cli import cli
+    """Launch ``streamlit run src/ui/app.py`` with optional CLI overrides."""
+    from streamlit.web import cli as st_cli
 
     app_path = str(Path(__file__).with_name("app.py"))
     extra_args = list(argv) if argv is not None else sys.argv[1:]
-    cli(args=["run", app_path, *extra_args], standalone_mode=False)
+
+    # Build a streamlit-compatible argv: streamlit run <app> [--server.port N] [--server.address HOST]
+    st_argv = ["streamlit", "run", app_path, *extra_args]
+    sys.argv = st_argv
+    st_cli.main()
 
 
 if __name__ == "__main__":

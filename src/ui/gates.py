@@ -1,4 +1,4 @@
-"""Interactive human-in-the-loop gate renderers, parsers, and Chainlit handlers."""
+"""Interactive human-in-the-loop gate renderers, parsers, and Streamlit handlers."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from typing import Any, Optional
 from urllib.parse import unquote, urlparse
 from urllib.request import url2pathname
 
-import chainlit as cl
+import streamlit as st
 import yaml
 
 DEFAULT_GATE_TIMEOUT_SECONDS = 3600
@@ -160,6 +160,10 @@ def parse_clarification_answers(
         return {canonical_ids[0]: cleaned}
     return {}
 
+
+# ---------------------------------------------------------------------------
+# Markdown renderers (framework-agnostic — used by both render helpers & app)
+# ---------------------------------------------------------------------------
 
 def render_clarification_prompt(payload: Mapping[str, Any]) -> str:
     """Render Gate 1 (Spec Clarification) markdown message."""
@@ -387,404 +391,245 @@ def render_gate_prompt(payload: Mapping[str, Any]) -> str:
     return renderer(payload)
 
 
-def _extract_action_name(response: Any) -> Optional[str]:
-    if response is None:
-        return None
-    if isinstance(response, Mapping):
-        name = response.get("name")
-        if name:
-            return str(name)
-        payload = response.get("payload")
-        if isinstance(payload, Mapping) and payload.get("decision"):
-            return str(payload["decision"])
-    attr_name = getattr(response, "name", None)
-    return str(attr_name) if attr_name else None
+# ---------------------------------------------------------------------------
+# Streamlit gate UI helpers
+# ---------------------------------------------------------------------------
+
+def _gate_button_row(labels_and_keys: list[tuple[str, str]]) -> Optional[str]:
+    """Render a horizontal row of buttons and return the clicked key, or None."""
+    cols = st.columns(len(labels_and_keys))
+    for col, (label, key) in zip(cols, labels_and_keys):
+        if col.button(label, key=key, use_container_width=True):
+            return key
+    return None
 
 
-def _extract_user_output(response: Any) -> Optional[str]:
-    if response is None:
-        return None
-    if isinstance(response, Mapping):
-        if "output" in response and response["output"] is not None:
-            return str(response["output"])
-        if "content" in response and response["content"] is not None:
-            return str(response["content"])
-        return None
-    out = getattr(response, "output", None)
-    return str(out) if out is not None else None
-
-
-async def _ask_action(
-    content: str,
-    actions: list[cl.Action],
-    *,
-    timeout: int = DEFAULT_GATE_TIMEOUT_SECONDS,
-) -> Optional[str]:
-    res = await cl.AskActionMessage(
-        content=content,
-        actions=actions,
-        timeout=timeout,
-        raise_on_timeout=False,
-    ).send()
-    return _extract_action_name(res)
-
-
-async def _ask_feedback_text(
-    prompt: str,
-    *,
-    timeout: int = DEFAULT_GATE_TIMEOUT_SECONDS,
-) -> Optional[str]:
-    res = await cl.AskUserMessage(
-        content=prompt,
-        timeout=timeout,
-        raise_on_timeout=False,
-    ).send()
-    text = _extract_user_output(res)
-    if text is None:
-        return None
-    stripped = text.strip()
-    return stripped or None
-
-
-async def _handle_clarification_gate(
+def render_clarification_gate(
     payload: Mapping[str, Any],
     *,
     reviewer: str,
-    timeout: int,
+    gate_key_prefix: str = "gate_clarify",
 ) -> Optional[dict[str, Any]]:
+    """Render Gate 1 Streamlit widgets. Returns decision dict on submit, None while pending."""
     questions = list(payload.get("questions") or [])
-    prompt = render_clarification_prompt(payload)
-    actions = [
-        cl.Action(
-            name="approve_defaults",
-            payload={"decision": "approved"},
-            label="Approve Suggested Defaults",
-            tooltip="Accept suggested defaults for all questions",
-        ),
-        cl.Action(
-            name="answer_questions",
-            payload={"decision": "answer"},
-            label="Answer Questions",
-            tooltip="Provide custom answers to clarification questions",
-        ),
-        cl.Action(
-            name="abort",
-            payload={"decision": "abort"},
-            label="Abort",
-            tooltip="Stop the build",
-        ),
-    ]
-    choice = await _ask_action(prompt, actions, timeout=timeout)
-    if choice is None:
-        return None
-    if choice == "abort":
-        return {
-            "decision": "abort",
-            "answers": {},
-            "reviewer": reviewer,
-            "feedback": "Aborted at specification clarification gate.",
-        }
-    if choice == "approve_defaults":
-        return {
-            "decision": "approved",
-            "answers": {},
-            "reviewer": reviewer,
-            "feedback": None,
-        }
+    st.markdown(render_clarification_prompt(payload))
 
-    if questions:
-        id_hint = ", ".join(f"`{q.get('question_id')}`" for q in questions if q.get("question_id"))
-        answer_prompt = (
-            "Enter your clarification answers (for example, `q1: your answer` per line, "
-            f"YAML/JSON, or one line per question for {id_hint}). "
-            "Type `defaults` to accept suggested defaults."
-        )
-        raw_reply = await _ask_feedback_text(answer_prompt, timeout=timeout)
-        if raw_reply is None:
-            return None
-        answers = parse_clarification_answers(raw_reply, questions)
-    else:
-        answers = {}
+    choice = _gate_button_row([
+        ("✅ Approve Suggested Defaults", f"{gate_key_prefix}_approve"),
+        ("✏️ Answer Questions", f"{gate_key_prefix}_answer"),
+        ("🛑 Abort", f"{gate_key_prefix}_abort"),
+    ])
 
-    return {
-        "decision": "approved",
-        "answers": answers,
-        "reviewer": reviewer,
-        "feedback": None,
-    }
+    if choice == f"{gate_key_prefix}_abort":
+        return {"decision": "abort", "answers": {}, "reviewer": reviewer, "feedback": "Aborted at specification clarification gate."}
+
+    if choice == f"{gate_key_prefix}_approve":
+        return {"decision": "approved", "answers": {}, "reviewer": reviewer, "feedback": None}
+
+    if choice == f"{gate_key_prefix}_answer":
+        st.session_state[f"{gate_key_prefix}_show_form"] = True
+
+    if st.session_state.get(f"{gate_key_prefix}_show_form"):
+        with st.form(key=f"{gate_key_prefix}_form"):
+            if questions:
+                id_hint = ", ".join(f"`{q.get('question_id')}`" for q in questions if q.get("question_id"))
+                st.caption(
+                    f"Enter answers for {id_hint}. Use `q1: answer` per line, YAML/JSON, "
+                    "or one line per question. Type `defaults` to accept suggested defaults."
+                )
+            raw_reply = st.text_area("Your answers:", height=180, key=f"{gate_key_prefix}_text")
+            submitted = st.form_submit_button("Submit Answers")
+        if submitted:
+            answers = parse_clarification_answers(raw_reply or "", questions)
+            return {"decision": "approved", "answers": answers, "reviewer": reviewer, "feedback": None}
+
+    return None
 
 
-async def _handle_feasibility_gate(
+def render_feasibility_gate(
     payload: Mapping[str, Any],
     *,
     reviewer: str,
-    timeout: int,
+    gate_key_prefix: str = "gate_feasibility",
 ) -> Optional[dict[str, Any]]:
-    prompt = render_feasibility_prompt(payload)
-    actions = [
-        cl.Action(
-            name="revise",
-            payload={"decision": "revise"},
-            label="Revise Constraints",
-            tooltip="Send clarification/constraint changes and re-evaluate feasibility",
-        ),
-        cl.Action(
-            name="approved",
-            payload={"decision": "approved"},
-            label="Override & Continue",
-            tooltip="Proceed to Architecture Design despite warnings",
-        ),
-        cl.Action(
-            name="abort",
-            payload={"decision": "abort"},
-            label="Abort Build",
-            tooltip="Abort this build safely",
-        ),
-    ]
-    choice = await _ask_action(prompt, actions, timeout=timeout)
-    if choice is None:
-        return None
-    if choice == "revise":
-        feedback = await _ask_feedback_text(
-            "Provide revised requirements, approved library alternatives, or policy exceptions:",
-            timeout=timeout,
-        )
-        if feedback is None:
-            return None
-        return {"decision": "revise", "reviewer": reviewer, "feedback": feedback}
-    if choice == "approved":
-        return {
-            "decision": "approved",
-            "reviewer": reviewer,
-            "feedback": "Human override at technical feasibility gate.",
-        }
-    return {
-        "decision": "abort",
-        "reviewer": reviewer,
-        "feedback": "Aborted at technical feasibility gate.",
-    }
+    """Render Gate 1b Streamlit widgets. Returns decision dict on submit, None while pending."""
+    st.markdown(render_feasibility_prompt(payload))
+
+    choice = _gate_button_row([
+        ("🔄 Revise Constraints", f"{gate_key_prefix}_revise"),
+        ("⚡ Override & Continue", f"{gate_key_prefix}_approve"),
+        ("🛑 Abort Build", f"{gate_key_prefix}_abort"),
+    ])
+
+    if choice == f"{gate_key_prefix}_abort":
+        return {"decision": "abort", "reviewer": reviewer, "feedback": "Aborted at technical feasibility gate."}
+    if choice == f"{gate_key_prefix}_approve":
+        return {"decision": "approved", "reviewer": reviewer, "feedback": "Human override at technical feasibility gate."}
+    if choice == f"{gate_key_prefix}_revise":
+        st.session_state[f"{gate_key_prefix}_show_form"] = True
+
+    if st.session_state.get(f"{gate_key_prefix}_show_form"):
+        with st.form(key=f"{gate_key_prefix}_form"):
+            feedback = st.text_area("Revised requirements, approved alternatives, or policy exceptions:", height=140)
+            submitted = st.form_submit_button("Submit Revision")
+        if submitted and feedback and feedback.strip():
+            return {"decision": "revise", "reviewer": reviewer, "feedback": feedback.strip()}
+
+    return None
 
 
-async def _handle_architecture_gate(
+def render_architecture_gate(
     payload: Mapping[str, Any],
     *,
     reviewer: str,
-    timeout: int,
+    gate_key_prefix: str = "gate_arch",
 ) -> Optional[dict[str, Any]]:
-    prompt = render_architecture_prompt(payload)
-    actions = [
-        cl.Action(
-            name="approved",
-            payload={"decision": "approved"},
-            label="Approve Architecture",
-            tooltip="Lock architecture and generate implementation docs",
-        ),
-        cl.Action(
-            name="revise",
-            payload={"decision": "revise"},
-            label="Request Revision",
-            tooltip="Send design feedback to Architect",
-        ),
-        cl.Action(
-            name="escalate",
-            payload={"decision": "escalate"},
-            label="Escalate to Spec Analyst",
-            tooltip="Return upstream to clarify specification",
-        ),
-        cl.Action(
-            name="abort",
-            payload={"decision": "abort"},
-            label="Abort Build",
-            tooltip="Cancel this run",
-        ),
-    ]
-    choice = await _ask_action(prompt, actions, timeout=timeout)
-    if choice is None:
-        return None
-    if choice == "approved":
+    """Render Gate 2 Streamlit widgets. Returns decision dict on submit, None while pending."""
+    st.markdown(render_architecture_prompt(payload))
+
+    choice = _gate_button_row([
+        ("✅ Approve Architecture", f"{gate_key_prefix}_approve"),
+        ("🔄 Request Revision", f"{gate_key_prefix}_revise"),
+        ("⬆️ Escalate to Spec Analyst", f"{gate_key_prefix}_escalate"),
+        ("🛑 Abort Build", f"{gate_key_prefix}_abort"),
+    ])
+
+    if choice == f"{gate_key_prefix}_abort":
+        return {"decision": "abort", "reviewer": reviewer, "feedback": "Aborted at architecture review gate."}
+    if choice == f"{gate_key_prefix}_approve":
         return {"decision": "approved", "reviewer": reviewer, "feedback": None}
-    if choice in {"revise", "escalate"}:
-        verb = "architecture revision" if choice == "revise" else "upstream spec escalation"
-        feedback = await _ask_feedback_text(
-            f"Describe your feedback for {verb}:",
-            timeout=timeout,
-        )
-        if feedback is None:
-            return None
-        return {"decision": choice, "reviewer": reviewer, "feedback": feedback}
-    return {
-        "decision": "abort",
-        "reviewer": reviewer,
-        "feedback": "Aborted at architecture review gate.",
-    }
+    if choice in {f"{gate_key_prefix}_revise", f"{gate_key_prefix}_escalate"}:
+        st.session_state[f"{gate_key_prefix}_pending"] = "revise" if "revise" in choice else "escalate"
+
+    pending_action = st.session_state.get(f"{gate_key_prefix}_pending")
+    if pending_action:
+        verb = "architecture revision" if pending_action == "revise" else "upstream spec escalation"
+        with st.form(key=f"{gate_key_prefix}_form"):
+            feedback = st.text_area(f"Describe your feedback for {verb}:", height=140)
+            submitted = st.form_submit_button("Submit Feedback")
+        if submitted and feedback and feedback.strip():
+            st.session_state.pop(f"{gate_key_prefix}_pending", None)
+            return {"decision": pending_action, "reviewer": reviewer, "feedback": feedback.strip()}
+
+    return None
 
 
-async def _handle_impl_doc_gate(
+def render_impl_doc_gate(
     payload: Mapping[str, Any],
     *,
     reviewer: str,
-    timeout: int,
+    gate_key_prefix: str = "gate_impl",
 ) -> Optional[dict[str, Any]]:
+    """Render Gate 3 Streamlit widgets. Returns decision dict on submit, None while pending."""
     storage_uri = payload.get("storage_uri")
     previews = load_impl_doc_previews(storage_uri, max_chars_per_file=2400)
-    prompt = render_impl_doc_prompt(payload, previews=previews)
+    st.markdown(render_impl_doc_prompt(payload, previews=previews))
 
-    while True:
-        actions = [
-            cl.Action(
-                name="approved",
-                payload={"decision": "approved"},
-                label="Approve & Freeze Impl Docs",
-                tooltip="Freeze implementation docs and start deterministic code build",
-            ),
-            cl.Action(
-                name="revise",
-                payload={"decision": "revise"},
-                label="Request Revision",
-                tooltip="Send feedback to Documentarian",
-            ),
-            cl.Action(
-                name="escalate",
-                payload={"decision": "escalate"},
-                label="Escalate to Architecture",
-                tooltip="Return upstream to Architect",
-            ),
-        ]
-        if previews:
-            actions.append(
-                cl.Action(
-                    name="inspect_yaml",
-                    payload={"decision": "inspect_yaml"},
-                    label="Inspect Full YAML Files",
-                    tooltip="Display full impl_docs/*.yaml previews before deciding",
-                )
-            )
-        actions.append(
-            cl.Action(
-                name="abort",
-                payload={"decision": "abort"},
-                label="Abort Build",
-                tooltip="Cancel this run",
-            )
+    if previews and st.button("🔍 Inspect Full YAML Files", key=f"{gate_key_prefix}_inspect"):
+        st.session_state[f"{gate_key_prefix}_show_yaml"] = not st.session_state.get(
+            f"{gate_key_prefix}_show_yaml", False
         )
 
-        choice = await _ask_action(prompt, actions, timeout=timeout)
-        if choice is None:
-            return None
-        if choice == "inspect_yaml":
-            yaml_sections = [
-                f"#### `{name}`\n```yaml\n{content}\n```"
-                for name, content in previews.items()
-            ]
-            await cl.Message(
-                content="\n\n".join(yaml_sections) or "No YAML files found at storage URI."
-            ).send()
-            continue
-        if choice == "approved":
-            return {"decision": "approved", "reviewer": reviewer, "feedback": None}
-        if choice in {"revise", "escalate"}:
-            verb = "impl_docs revision" if choice == "revise" else "architecture escalation"
-            feedback = await _ask_feedback_text(
-                f"Describe your feedback for {verb}:",
-                timeout=timeout,
-            )
-            if feedback is None:
-                return None
-            return {"decision": choice, "reviewer": reviewer, "feedback": feedback}
-        return {
-            "decision": "abort",
-            "reviewer": reviewer,
-            "feedback": "Aborted at implementation docs review gate.",
-        }
+    if st.session_state.get(f"{gate_key_prefix}_show_yaml") and previews:
+        for name, content in previews.items():
+            with st.expander(f"`{name}`", expanded=(name == "agent.yaml")):
+                st.code(content, language="yaml")
+
+    btn_labels = [
+        ("✅ Approve & Freeze", f"{gate_key_prefix}_approve"),
+        ("🔄 Request Revision", f"{gate_key_prefix}_revise"),
+        ("⬆️ Escalate to Architecture", f"{gate_key_prefix}_escalate"),
+        ("🛑 Abort Build", f"{gate_key_prefix}_abort"),
+    ]
+    choice = _gate_button_row(btn_labels)
+
+    if choice == f"{gate_key_prefix}_abort":
+        return {"decision": "abort", "reviewer": reviewer, "feedback": "Aborted at implementation docs review gate."}
+    if choice == f"{gate_key_prefix}_approve":
+        return {"decision": "approved", "reviewer": reviewer, "feedback": None}
+    if choice in {f"{gate_key_prefix}_revise", f"{gate_key_prefix}_escalate"}:
+        st.session_state[f"{gate_key_prefix}_pending"] = "revise" if "revise" in choice else "escalate"
+
+    pending_action = st.session_state.get(f"{gate_key_prefix}_pending")
+    if pending_action:
+        verb = "impl_docs revision" if pending_action == "revise" else "architecture escalation"
+        with st.form(key=f"{gate_key_prefix}_form"):
+            feedback = st.text_area(f"Describe your feedback for {verb}:", height=140)
+            submitted = st.form_submit_button("Submit Feedback")
+        if submitted and feedback and feedback.strip():
+            st.session_state.pop(f"{gate_key_prefix}_pending", None)
+            return {"decision": pending_action, "reviewer": reviewer, "feedback": feedback.strip()}
+
+    return None
 
 
-async def _handle_build_escalation_gate(
+def render_build_escalation_gate(
     payload: Mapping[str, Any],
     *,
     reviewer: str,
-    timeout: int,
+    gate_key_prefix: str = "gate_build",
 ) -> Optional[dict[str, Any]]:
-    prompt = render_build_escalation_prompt(payload)
-    actions = [
-        cl.Action(
-            name="approved",
-            payload={"decision": "approved"},
-            label="Re-validate Code",
-            tooltip="Re-run Validator against current files on disk",
-        ),
-        cl.Action(
-            name="revise",
-            payload={"decision": "revise"},
-            label="Send Fix Feedback",
-            tooltip="Instruct Builder to repair and re-validate generated code",
-        ),
-        cl.Action(
-            name="abort",
-            payload={"decision": "abort"},
-            label="Abort Build",
-            tooltip="Stop the build cleanly",
-        ),
-    ]
-    choice = await _ask_action(prompt, actions, timeout=timeout)
-    if choice is None:
-        return None
-    if choice == "approved":
-        return {
-            "decision": "approved",
-            "reviewer": reviewer,
-            "feedback": "Human verified manual fixes on disk; re-validate.",
-        }
-    if choice == "revise":
-        feedback = await _ask_feedback_text(
-            "Provide concrete fix instructions for the Builder:",
-            timeout=timeout,
-        )
-        if feedback is None:
-            return None
-        return {"decision": "revise", "reviewer": reviewer, "feedback": feedback}
-    return {
-        "decision": "abort",
-        "reviewer": reviewer,
-        "feedback": "Aborted at build escalation gate.",
-    }
+    """Render Gate 4 Streamlit widgets. Returns decision dict on submit, None while pending."""
+    st.markdown(render_build_escalation_prompt(payload))
+
+    choice = _gate_button_row([
+        ("🔁 Re-validate Code", f"{gate_key_prefix}_approve"),
+        ("🔧 Send Fix Feedback", f"{gate_key_prefix}_revise"),
+        ("🛑 Abort Build", f"{gate_key_prefix}_abort"),
+    ])
+
+    if choice == f"{gate_key_prefix}_abort":
+        return {"decision": "abort", "reviewer": reviewer, "feedback": "Aborted at build escalation gate."}
+    if choice == f"{gate_key_prefix}_approve":
+        return {"decision": "approved", "reviewer": reviewer, "feedback": "Human verified manual fixes on disk; re-validate."}
+    if choice == f"{gate_key_prefix}_revise":
+        st.session_state[f"{gate_key_prefix}_show_form"] = True
+
+    if st.session_state.get(f"{gate_key_prefix}_show_form"):
+        with st.form(key=f"{gate_key_prefix}_form"):
+            feedback = st.text_area("Concrete fix instructions for the Builder:", height=140)
+            submitted = st.form_submit_button("Submit Fix Instructions")
+        if submitted and feedback and feedback.strip():
+            return {"decision": "revise", "reviewer": reviewer, "feedback": feedback.strip()}
+
+    return None
 
 
-async def handle_gate_interrupt(
+def handle_gate_interrupt(
     payload: Mapping[str, Any],
     *,
     reviewer: str = "studio-user",
-    timeout_seconds: int = DEFAULT_GATE_TIMEOUT_SECONDS,
+    timeout_seconds: int = DEFAULT_GATE_TIMEOUT_SECONDS,  # noqa: ARG001 — kept for API compat
+    gate_key_prefix: str = "gate",
 ) -> Optional[dict[str, Any]]:
-    """Present the interactive Chainlit UI prompt for a Coordinator interrupt payload.
+    """Render the appropriate Streamlit gate UI for a Coordinator interrupt payload.
 
-    Returns a Coordinator-compatible resume payload dictionary, or ``None`` if the
-    prompt timed out so the caller can preserve the active checkpoint untouched.
+    Returns a Coordinator-compatible resume payload dict, or ``None`` while the user
+    has not yet made a decision (Streamlit re-runs until a button is clicked).
     """
     gate = str(payload.get("gate") or "").strip().lower()
+
     if gate == "clarification":
-        return await _handle_clarification_gate(payload, reviewer=reviewer, timeout=timeout_seconds)
+        return render_clarification_gate(payload, reviewer=reviewer, gate_key_prefix=f"{gate_key_prefix}_clarify")
     if gate == "feasibility_escalation":
-        return await _handle_feasibility_gate(payload, reviewer=reviewer, timeout=timeout_seconds)
+        return render_feasibility_gate(payload, reviewer=reviewer, gate_key_prefix=f"{gate_key_prefix}_feasibility")
     if gate == "architecture_review":
-        return await _handle_architecture_gate(payload, reviewer=reviewer, timeout=timeout_seconds)
+        return render_architecture_gate(payload, reviewer=reviewer, gate_key_prefix=f"{gate_key_prefix}_arch")
     if gate == "impl_doc_review":
-        return await _handle_impl_doc_gate(payload, reviewer=reviewer, timeout=timeout_seconds)
+        return render_impl_doc_gate(payload, reviewer=reviewer, gate_key_prefix=f"{gate_key_prefix}_impl")
     if gate == "build_escalation":
-        return await _handle_build_escalation_gate(payload, reviewer=reviewer, timeout=timeout_seconds)
+        return render_build_escalation_gate(payload, reviewer=reviewer, gate_key_prefix=f"{gate_key_prefix}_build")
 
     # Generic fallback for any unrecognized gate type.
-    choice = await _ask_action(
-        render_gate_prompt(payload),
-        [
-            cl.Action(name="approved", payload={"decision": "approved"}, label="Approve"),
-            cl.Action(name="abort", payload={"decision": "abort"}, label="Abort"),
-        ],
-        timeout=timeout_seconds,
-    )
+    st.markdown(render_gate_prompt(payload))
+    choice = _gate_button_row([
+        ("✅ Approve", f"{gate_key_prefix}_generic_approve"),
+        ("🛑 Abort", f"{gate_key_prefix}_generic_abort"),
+    ])
     if choice is None:
         return None
     return {
-        "decision": choice,
+        "decision": "approved" if "approve" in choice else "abort",
         "reviewer": reviewer,
-        "feedback": None if choice == "approved" else f"Aborted at gate {gate or 'unknown'}",
+        "feedback": None if "approve" in choice else f"Aborted at gate {gate or 'unknown'}",
     }

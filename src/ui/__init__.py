@@ -1,4 +1,4 @@
-"""Chainlit user interface, human gate handlers, and streaming Coordinator adapters."""
+"""Streamlit user interface, human gate handlers, and streaming Coordinator adapters."""
 
 from src.ui.gates import (
     DEFAULT_GATE_TIMEOUT_SECONDS,

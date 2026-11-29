@@ -1,4 +1,4 @@
-"""Coordinator streaming, checkpointer lifecycle, and Tier 1 telemetry handlers for Chainlit."""
+"""Coordinator streaming, checkpointer lifecycle, and Tier 1 telemetry handlers (framework-agnostic)."""
 
 from __future__ import annotations
 
@@ -9,8 +9,6 @@ from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass, field
 from typing import Any, Literal, Optional
 from uuid import uuid4
-
-import chainlit as cl
 
 from src.coordinator.dependencies import CoordinatorDeps
 from src.coordinator.graph import compile_coordinator_graph
@@ -142,7 +140,7 @@ def format_build_log_entry(entry: Any) -> str:
 
 
 def format_node_update_markdown(node_name: str, update: Mapping[str, Any]) -> str:
-    """Format a Coordinator state update dict into clean Markdown for Chainlit steps."""
+    """Format a Coordinator state update dict into clean Markdown for UI steps."""
     phase = str(update.get("current_phase") or "")
     phase_label = PHASE_LABELS.get(phase, phase or "Workflow Step")
     lines: list[str] = [f"**Phase:** `{phase_label}`"]
@@ -437,7 +435,7 @@ def _record_telemetry_pre_turn(
             reviewer = str(resume_decision.get("reviewer") or handler.initiator_id or "studio-user")
             feedback = resume_decision.get("feedback")
             rationale = str(feedback).strip() if feedback and str(feedback).strip() else (
-                f"Operator selected '{decision}' at interactive Chainlit gate."
+                f"Operator selected '{decision}' at interactive gate."
             )
             handler.record_decision(
                 decision_type="human_gate_decision",
@@ -496,12 +494,9 @@ async def _emit_step_event(
             await res
 
     if stream_to_chainlit:
-        try:
-            async with cl.Step(name=event.title, type="run") as step:
-                step.output = event.markdown
-        except Exception:
-            # Headless unit tests or non-Chainlit callers may invoke without an active UI session.
-            pass
+        # stream_to_chainlit=True is a legacy flag; actual step rendering is handled
+        # by the UI framework layer (Streamlit app.py) via the step_sink callback.
+        pass
 
 
 async def _consume_stream_item(
@@ -567,7 +562,7 @@ async def _run_sync_stream_bridged(
     stream_to_chainlit: bool,
     step_sink: Optional[Callable[[NodeDisplayEvent], Awaitable[None] | None]],
 ) -> tuple[Optional[dict[str, Any]], Any]:
-    """Run synchronous graph.stream() in a worker thread while streaming steps to Chainlit."""
+    """Run synchronous graph.stream() in a worker thread while streaming steps to the UI sink."""
     loop = asyncio.get_running_loop()
     queue: asyncio.Queue[tuple[str, Any]] = asyncio.Queue()
 
@@ -699,7 +694,7 @@ async def run_coordinator_turn(
     config = make_thread_config(
         thread_id,
         callbacks=callbacks,
-        metadata={"run_id": resolved_run_id, "mode": mode_label, "source": "chainlit_ui"},
+        metadata={"run_id": resolved_run_id, "mode": mode_label, "source": "streamlit_ui"},
     )
 
     emitted_events: list[NodeDisplayEvent] = []
