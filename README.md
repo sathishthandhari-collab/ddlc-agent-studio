@@ -26,4 +26,7 @@ cp .env.example .env
 # 4. Run linters and test suite
 .venv/Scripts/ruff.exe check src tests alembic
 .venv/Scripts/pytest.exe -v
+
+# 5. Launch the Streamlit Studio UI
+.venv/Scripts/python.exe -m src.ui
 ```

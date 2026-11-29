@@ -48,7 +48,7 @@ The spec itself is never passed directly to the Builder. By the time constructio
 > Once Gate 3 (Implementation Document Review) is approved and the agent is delivered:
 > 1. The multi-file **`impl_docs/` package** (`agent.yaml`, `stages/`, `contracts/`, `config.yaml`, `tests.yaml`) is committed directly into the generated agent's Git repository as the **permanent, authoritative source of truth**.
 > 2. **`spec.yaml` is retired** and archived in the metadata framework (Tier 1 artifact registry) as an immutable intake audit record.
-> 3. **Day-2 Maintenance & Enhancements**: Developers make modifications directly to `impl_docs/*.yaml` (via Git Pull Requests or natural language prompts in Chainlit). Developers are **never** asked to maintain `spec.yaml` and `impl_docs/` in parallel.
+> 3. **Day-2 Maintenance & Enhancements**: Developers make modifications directly to `impl_docs/*.yaml` (via Git Pull Requests or natural language prompts in the Streamlit UI). Developers are **never** asked to maintain `spec.yaml` and `impl_docs/` in parallel.
 
 ---
 
@@ -566,7 +566,7 @@ stages:
     error_strategy: "escalate"
     description_details: >
       Invokes LangGraph interrupt() to serialize state to the PostgreSQL checkpoint table.
-      Surfaces git diffs and lineage diagrams in Chainlit or Web UI. Resumes on human approval.
+      Surfaces git diffs and lineage diagrams in Streamlit or Web UI. Resumes on human approval.
 
   - id: "deliver"
     type: "delivery"

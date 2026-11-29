@@ -44,7 +44,7 @@ Select **Pattern 01 (`PAT-01` Staged / Gated Pipeline)** implemented via the **`
 | `plan` | `reasoning` | `llm_reasoning` | `autonomous` | Instructor + `prompts/stage_plan.jinja2` (`query_tier2_catalog`) |
 | `generate` | `code_generation` | `llm_reasoning` | `autonomous` | Instructor `GeneratedFileSet` + `prompts/stage_generate.jinja2` |
 | `dry_run` | `sandbox_testing` | `deterministic_tool` | `autonomous` | `compile_dbt_project` + `tools/sqlglot_verifier.py::validate_sql_ast` |
-| `review` | `human_review` | `human_gate` | `human_required` | LangGraph `interrupt()` + Chainlit diff/lineage view |
+| `review` | `human_review` | `human_gate` | `human_required` | LangGraph `interrupt()` + Streamlit diff/lineage view |
 | `deliver` | `delivery` | `deterministic_tool` | `autonomous` | `git_deliverer_v1` (`shared_component`, `side_effecting`) |
 
 ### The 7-Contract Chain

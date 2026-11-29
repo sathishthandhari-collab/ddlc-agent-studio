@@ -41,7 +41,7 @@ During Day-2 change requests, the Leaf Coder runs in `patch` mode (injecting exi
 ## 3. Single Source of Truth (`impl_docs/` and `contracts/`)
 
 - **Day-0 Intake Retirement**: `spec.yaml` is strictly a Day-0 bootstrapping intake form. Once Gate 3 (`impl_docs` review) is approved and Phase 8 Delivery completes, `spec.yaml` is archived in Tier 1 `artifact_registry` and retired from active use (Decision 20).
-- **Permanent Agent Source of Truth**: The 5-document `impl_docs/` suite (`agent.yaml`, `stages/stage_<id>.yaml`, `contracts/<name>.yaml`, `config.yaml`, `tests.yaml`) committed inside the agent's Git repository is the sole authoritative source for all Day-2 maintenance (via Git PRs or Chainlit change flows).
+- **Permanent Agent Source of Truth**: The 5-document `impl_docs/` suite (`agent.yaml`, `stages/stage_<id>.yaml`, `contracts/<name>.yaml`, `config.yaml`, `tests.yaml`) committed inside the agent's Git repository is the sole authoritative source for all Day-2 maintenance (via Git PRs or Streamlit UI change flows).
 - **Database Schema Source of Truth**: Relational metadata schemas across Tiers 1–3 are declared in `contracts/*.yaml` and provisioned deterministically via the DCM Schema Engine (`dcm validate`, `dcm plan`, `dcm revision`, `dcm apply`), never via raw manual DDL or LLM SQL execution.
 
 ---

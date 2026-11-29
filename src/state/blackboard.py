@@ -537,7 +537,7 @@ class ChangeRequestContext(BaseModel):
     """Day-2 maintenance / enhancement context operating directly on impl_docs/."""
 
     request_text: str = Field(..., min_length=1)
-    intake_source: Literal["chainlit_chat", "git_pr", "cli"] = "chainlit_chat"
+    intake_source: Literal["streamlit_chat", "git_pr", "cli"] = "streamlit_chat"
     agent_id: str = Field(..., min_length=1)
     affected_stages: list[str] = Field(default_factory=list)
     affected_contracts: list[str] = Field(default_factory=list)

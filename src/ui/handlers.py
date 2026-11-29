@@ -485,18 +485,14 @@ def _record_telemetry_post_turn(
 async def _emit_step_event(
     event: NodeDisplayEvent,
     *,
-    stream_to_chainlit: bool,
+    stream_to_ui: bool,
     step_sink: Optional[Callable[[NodeDisplayEvent], Awaitable[None] | None]],
 ) -> None:
+    _ = stream_to_ui
     if step_sink is not None:
         res = step_sink(event)
         if inspect.isawaitable(res):
             await res
-
-    if stream_to_chainlit:
-        # stream_to_chainlit=True is a legacy flag; actual step rendering is handled
-        # by the UI framework layer (Streamlit app.py) via the step_sink callback.
-        pass
 
 
 async def _consume_stream_item(
@@ -504,7 +500,7 @@ async def _consume_stream_item(
     *,
     emitted_events: list[NodeDisplayEvent],
     seen_inner_phases: set[str],
-    stream_to_chainlit: bool,
+    stream_to_ui: bool,
     step_sink: Optional[Callable[[NodeDisplayEvent], Awaitable[None] | None]],
 ) -> Optional[dict[str, Any]]:
     interrupt_payload = extract_interrupt_payload(raw_item)
@@ -542,7 +538,7 @@ async def _consume_stream_item(
         emitted_events.append(event)
         await _emit_step_event(
             event,
-            stream_to_chainlit=stream_to_chainlit,
+            stream_to_ui=stream_to_ui,
             step_sink=step_sink,
         )
 
@@ -559,7 +555,7 @@ async def _run_sync_stream_bridged(
     compiled_graph: Optional[Any],
     emitted_events: list[NodeDisplayEvent],
     seen_inner_phases: set[str],
-    stream_to_chainlit: bool,
+    stream_to_ui: bool,
     step_sink: Optional[Callable[[NodeDisplayEvent], Awaitable[None] | None]],
 ) -> tuple[Optional[dict[str, Any]], Any]:
     """Run synchronous graph.stream() in a worker thread while streaming steps to the UI sink."""
@@ -620,7 +616,7 @@ async def _run_sync_stream_bridged(
                 payload,
                 emitted_events=emitted_events,
                 seen_inner_phases=seen_inner_phases,
-                stream_to_chainlit=stream_to_chainlit,
+                stream_to_ui=stream_to_ui,
                 step_sink=step_sink,
             )
             if found is not None:
@@ -643,7 +639,7 @@ async def _run_async_stream(
     config: dict[str, Any],
     emitted_events: list[NodeDisplayEvent],
     seen_inner_phases: set[str],
-    stream_to_chainlit: bool,
+    stream_to_ui: bool,
     step_sink: Optional[Callable[[NodeDisplayEvent], Awaitable[None] | None]],
 ) -> tuple[Optional[dict[str, Any]], Any]:
     interrupt_payload: Optional[dict[str, Any]] = None
@@ -657,7 +653,7 @@ async def _run_async_stream(
             item,
             emitted_events=emitted_events,
             seen_inner_phases=seen_inner_phases,
-            stream_to_chainlit=stream_to_chainlit,
+            stream_to_ui=stream_to_ui,
             step_sink=step_sink,
         )
         if found is not None:
@@ -678,7 +674,7 @@ async def run_coordinator_turn(
     db_uri: Optional[str] = None,
     force_memory_checkpointer: bool = False,
     telemetry_handler: Optional[MetadataCallbackHandler] = None,
-    stream_to_chainlit: bool = True,
+    stream_to_ui: bool = True,
     step_sink: Optional[Callable[[NodeDisplayEvent], Awaitable[None] | None]] = None,
     mode_label: str = "build",
     is_resume: bool = False,
@@ -725,7 +721,7 @@ async def run_coordinator_turn(
                     compiled_graph=compiled_graph,
                     emitted_events=emitted_events,
                     seen_inner_phases=seen_inner_phases,
-                    stream_to_chainlit=stream_to_chainlit,
+                    stream_to_ui=stream_to_ui,
                     step_sink=step_sink,
                 )
             else:
@@ -735,7 +731,7 @@ async def run_coordinator_turn(
                     config=config,
                     emitted_events=emitted_events,
                     seen_inner_phases=seen_inner_phases,
-                    stream_to_chainlit=stream_to_chainlit,
+                    stream_to_ui=stream_to_ui,
                     step_sink=step_sink,
                 )
         elif checkpointer is not None:
@@ -749,7 +745,7 @@ async def run_coordinator_turn(
                     compiled_graph=None,
                     emitted_events=emitted_events,
                     seen_inner_phases=seen_inner_phases,
-                    stream_to_chainlit=stream_to_chainlit,
+                    stream_to_ui=stream_to_ui,
                     step_sink=step_sink,
                 )
             else:
@@ -760,7 +756,7 @@ async def run_coordinator_turn(
                     config=config,
                     emitted_events=emitted_events,
                     seen_inner_phases=seen_inner_phases,
-                    stream_to_chainlit=stream_to_chainlit,
+                    stream_to_ui=stream_to_ui,
                     step_sink=step_sink,
                 )
         elif force_memory_checkpointer or not resolved_uri:
@@ -772,7 +768,7 @@ async def run_coordinator_turn(
                 config=config,
                 emitted_events=emitted_events,
                 seen_inner_phases=seen_inner_phases,
-                stream_to_chainlit=stream_to_chainlit,
+                stream_to_ui=stream_to_ui,
                 step_sink=step_sink,
             )
         elif is_windows_proactor_loop():
@@ -785,7 +781,7 @@ async def run_coordinator_turn(
                 compiled_graph=None,
                 emitted_events=emitted_events,
                 seen_inner_phases=seen_inner_phases,
-                stream_to_chainlit=stream_to_chainlit,
+                stream_to_ui=stream_to_ui,
                 step_sink=step_sink,
             )
         else:
@@ -797,7 +793,7 @@ async def run_coordinator_turn(
                     config=config,
                     emitted_events=emitted_events,
                     seen_inner_phases=seen_inner_phases,
-                    stream_to_chainlit=stream_to_chainlit,
+                    stream_to_ui=stream_to_ui,
                     step_sink=step_sink,
                 )
 

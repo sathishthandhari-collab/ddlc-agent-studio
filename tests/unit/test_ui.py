@@ -636,7 +636,7 @@ async def test_drive_coordinator_multi_gate_day0_telemetry_and_timeout_recovery(
         telemetry_handler=telemetry,
         reviewer="alice",
         gate_handler=_timeout_gate,
-        stream_to_chainlit=False,
+        stream_to_ui=False,
         step_sink=events.append,
         notify_fn=lambda msg: asyncio.sleep(0, result=notifications.append(msg)),
     )
@@ -672,7 +672,7 @@ async def test_drive_coordinator_multi_gate_day0_telemetry_and_timeout_recovery(
         is_resume=True,
         resume_decision=first_decision,
         gate_handler=_approve_all_gates,
-        stream_to_chainlit=False,
+        stream_to_ui=False,
         step_sink=events.append,
         notify_fn=lambda msg: asyncio.sleep(0, result=notifications.append(msg)),
     )
@@ -738,7 +738,7 @@ async def test_proactor_sync_thread_bridge_executes_without_loop_error(
         run_id="run-sync-bridge",
         deps=deps,
         checkpointer=sync_cp,
-        stream_to_chainlit=False,
+        stream_to_ui=False,
         step_sink=events.append,
     )
     assert res.status == "interrupted", res.error

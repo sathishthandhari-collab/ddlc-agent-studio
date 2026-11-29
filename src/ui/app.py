@@ -97,7 +97,7 @@ def _clear_gate_widget_state(prefix: str = "active_gate") -> None:
 
 
 # ---------------------------------------------------------------------------
-# Pure helpers (ported from Chainlit app, now framework-agnostic)
+# Pure helpers (framework-agnostic routing, parsing, and discovery)
 # ---------------------------------------------------------------------------
 
 def strip_yaml_code_fences(text: str) -> str:
@@ -453,7 +453,7 @@ async def _run_coordinator_until_pause(
         checkpointer=checkpointer,
         force_memory_checkpointer=force_memory_checkpointer,
         telemetry_handler=telemetry_handler,
-        stream_to_chainlit=False,
+        stream_to_ui=False,
         step_sink=_step_sink,
         mode_label=mode_label,
         is_resume=is_resume,
@@ -477,7 +477,7 @@ async def drive_coordinator_until_pause_or_done(
     is_resume: bool = False,
     resume_decision: Optional[Mapping[str, Any]] = None,
     gate_handler: Callable[..., Awaitable[Optional[dict[str, Any]]] | Optional[dict[str, Any]]] = handle_gate_interrupt,
-    stream_to_chainlit: bool = False,
+    stream_to_ui: bool = False,
     step_sink: Optional[Callable[[Any], Awaitable[None] | None]] = None,
     notify_fn: Optional[Callable[[str], Awaitable[Any]]] = None,
     session_store: Optional[dict[str, Any]] = None,
@@ -504,7 +504,7 @@ async def drive_coordinator_until_pause_or_done(
             db_uri=db_uri,
             force_memory_checkpointer=force_memory_checkpointer,
             telemetry_handler=telemetry_handler,
-            stream_to_chainlit=stream_to_chainlit,
+            stream_to_ui=stream_to_ui,
             step_sink=step_sink,
             mode_label=mode_label,
             is_resume=current_is_resume,

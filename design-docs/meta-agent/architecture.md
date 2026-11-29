@@ -89,7 +89,7 @@
                                                                                   │
                                                                                   ▼
                                                              ┌──────────────────────────────────────────┐
-                                                             │               CHAINLIT UI                │
+                                                             │               STREAMLIT UI               │
                                                              │     (User Interface & Gate Prompts)      │
                                                              │                                          │
                                                              │  • Conversational Chat Interface         │
@@ -539,7 +539,7 @@ This section illustrates how components collaborate across the agent development
 
 ### 8.1 Interaction Flow Diagram
 
-The following sequence diagram details the runtime interactions between the User, Chainlit UI, Coordinator, Specialists, Blackboard State, and Knowledge & Metadata Layer (RAG & Postgres).
+The following sequence diagram details the runtime interactions between the User, Streamlit UI, Coordinator, Specialists, Blackboard State, and Knowledge & Metadata Layer (RAG & Postgres).
 
 ```
 User / UI               Coordinator             Specialists               Blackboard               Knowledge Layer
@@ -689,7 +689,7 @@ The change flow reuses the same specialists and infrastructure, but operates dir
 
 **Two Change Intake Paths:**
 1. **GitOps Direct Edit (PR Workflow)**: A developer modifies one or more files in `impl_docs/*.yaml` directly (e.g. adding a column to `contracts/source_schema_profile.yaml` or updating an error retry threshold in `stages/stage_plan.yaml`) and opens a Pull Request. CI or the Meta-Agent CLI triggers impact analysis and rebuild.
-2. **Conversational Edit (Chainlit UI)**: A user submits a change request in natural language (e.g., *"Add semantic layer metric declarations to the generated dbt models and route VIP models to a dedicated schema"*). The Spec Analyst interprets the request against the current `impl_docs/`.
+2. **Conversational Edit (Streamlit UI)**: A user submits a change request in natural language (e.g., *"Add semantic layer metric declarations to the generated dbt models and route VIP models to a dedicated schema"*). The Spec Analyst interprets the request against the current `impl_docs/`.
 
 **Phase 1 — Setup**: Load catalog, component, and contract lineage context from the metadata framework (Tier 2).
 
@@ -819,9 +819,9 @@ meta-agent/
 │   │   ├── vector_store.py      # pgvector storage, indexing, and similarity search
 │   │   └── retriever.py         # Specialist retrieval interfaces filtered by domain
 │   │
-│   └── ui/                      # Chainlit presentation layer
-│       ├── app.py               # Chainlit application entry point & session lifecycle
-│       ├── handlers.py          # Streaming event handlers & specialist log streaming
+│   └── ui/                      # Streamlit multi-page presentation layer
+│       ├── app.py               # Streamlit application entry point, navigation & session lifecycle
+│       ├── handlers.py          # Coordinator step display & telemetry event handlers
 │       └── gates.py             # Interactive human gate approval forms and prompts
 │
 ├── tests/                       # Automated test suites
@@ -844,7 +844,7 @@ meta-agent/
 - **`src/state/`**: Defines the shared Blackboard schema and the projection functions that produce narrow slices for specialists. Manages Postgres checkpointer connection.
 - **`src/metadata/`**: Implements the client interface for the unified 3-tier metadata framework (catalog, lineage, operational, audit). Manages LangGraph callback hooks for automatic logging and integrates with the DCM Schema Engine for Tier 3 schema compilation and migrations during builds.
 - **`src/rag/`**: Implements the shared embedding and pgvector retrieval engine, providing filtered semantic queries per domain.
-- **`src/ui/`**: Provides the Chainlit chat interface, streaming token output, and UI components for the four human gates.
+- **`src/ui/`**: Provides the Streamlit multi-page studio UI (`Build`, `Catalog`, `Checkpoint`, `Help`), coordinator step display, and interactive forms for the human gates.
 - **`tests/`**: Contains unit tests for graph edges and projections, integration tests for subgraphs, and reference benchmark specs for end-to-end regression testing.
 
 ---
@@ -898,7 +898,7 @@ This document deliberately does not cover:
 - **Metadata framework DDL & client** — Column-level DDL, callback implementation, Tier 3 generators → [`design-docs/metadata-framework/01_metadata_framework.md`](file:///S:/DATA/agents/ddlc-agent-studio/design-docs/metadata-framework/01_metadata_framework.md)
 - **DCM Schema Engine** — Deterministic schema compiler and migration tool with Alembic & SQLGlot → [`design-docs/dcm-agent/dcm_agent.md`](file:///S:/DATA/agents/ddlc-agent-studio/design-docs/dcm-agent/dcm_agent.md)
 - **Prompt engineering** — The actual prompts used inside each specialist → implementation detail
-- **Chainlit UI design** — Chat interface layout → a design specification
+- **Streamlit UI design** — Multi-page studio & gate interface layout → a design specification
 - **Containerization and deployment** — Post-MVP
 
 ---

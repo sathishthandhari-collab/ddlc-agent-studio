@@ -24,7 +24,7 @@ All studio and generated DDLC agent dependencies must align with the platform's 
 | Concern | Approved Packages | Minimum Version | Purpose |
 |---|---|---|---|
 | **RAG Reranking & Tokens** | `flashrank`, `tiktoken` | `>=0.2.9`, `>=0.8.0` | Lightweight ONNX cross-encoder reranking (`ms-marco-TinyBERT-L-2-v2`) & token counting |
-| **Templating, CLI & UI** | `jinja2`, `typer`, `rich`, `python-dotenv`, `chainlit` | `>=3.1.4`, `>=0.13.0`, `>=13.9.0` | Code/prompt rendering (`StrictUndefined`), CLIs (`dcm`), interactive UI gates |
+| **Templating, CLI & UI** | `jinja2`, `typer`, `rich`, `python-dotenv`, `streamlit` | `>=3.1.4`, `>=0.13.0`, `>=13.9.0`, `>=1.0.1`, `>=1.40.0` | Code/prompt rendering (`StrictUndefined`), CLIs (`dcm`), multi-page interactive UI (`st.navigation`) |
 | **Target DDLC Tools** | `dbt-core`, `duckdb` | `>=1.7.0` | Generated dbt pipeline compilation and ephemeral local sandbox testing |
 | **Dev & Quality** | `pytest`, `pytest-asyncio`, `ruff` | `>=8.3.0`, `>=0.24.0`, `>=0.7.0` | Zero-infra unit/async testing and `E/F/I/W` linting |
 

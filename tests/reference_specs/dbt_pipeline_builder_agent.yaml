@@ -118,7 +118,7 @@ stages:
     error_strategy: "escalate"
     description_details: >
       Invokes LangGraph interrupt() to serialize state to the PostgreSQL checkpoint table.
-      Surfaces git diffs and lineage diagrams in Chainlit or Web UI. Resumes on human approval.
+      Surfaces git diffs and lineage diagrams in Streamlit or Web UI. Resumes on human approval.
 
   - id: "deliver"
     type: "delivery"

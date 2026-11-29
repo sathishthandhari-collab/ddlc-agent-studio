@@ -37,7 +37,7 @@ The **Validator** specialist also consumes them during Phase 7 (Validation), usi
 > 
 > For all **Day-2 maintenance, bug fixes, and feature enhancements**, `impl_docs/` in Git is the **sole source of truth**. Developers submit changes by:
 > - Directly editing `impl_docs/*.yaml` and opening a Git Pull Request (GitOps workflow), OR
-> - Asking the Meta-Agent in Chainlit to update `impl_docs/*.yaml`.
+> - Asking the Meta-Agent in the Streamlit UI to update `impl_docs/*.yaml`.
 > 
 > Developers are **never** asked to maintain `spec.yaml` and `impl_docs/` in parallel.
 
@@ -1201,7 +1201,7 @@ The Builder selects a generation strategy based on `architecture.runtime` and ma
 | **Pipeline wiring** (`next`, `on_error`) | Graph edges, conditional routing, and self-correction reflection loops | Sequential function calls with error handling & retry |
 | **Contract** | Typed Instructor Pydantic model validating node I/O and structured LLM reasoning | Pydantic model for function parameter and return validation |
 | **Tool Invocation** | Agentic `@tool` functions bound to nodes or tool-calling loops (`ToolNode`) | Direct Python function or SDK execution |
-| **Human Gate** | LangGraph `interrupt()` node with state freeze and Chainlit UI review form | Blocking CLI prompt, webhook trigger, or approval callback |
+| **Human Gate** | LangGraph `interrupt()` node with state freeze and Streamlit UI review form | Blocking CLI prompt, webhook trigger, or approval callback |
 | **Configuration** | Pydantic `BaseSettings` reading environment variables with secrets resolution | Pydantic `BaseSettings` instance |
 | **Test** | pytest suite testing StateGraph node transitions, mocks, and reflection loops | pytest suite testing function I/O and mocked tool responses |
 
@@ -1399,7 +1399,7 @@ The Builder must not need to make design decisions. These rules ensure the impl 
 | 12 | Error strategy per-scenario | Multiple error strategies per stage, keyed by scenario | Different error types need different handling. Connection failures need retry. Lint/syntax errors need LLM reflection. Fatal issues need escalation. |
 | 13 | Platform-Managed Data Protection | Enterprise policy consumer model (Collibra, Snowflake DDM) | Individual pipeline agents consume central governance rather than compiling bespoke regex masking scripts in Python. |
 | 14 | Performance expectations in stage specs | `expected_duration`, `timeout` | Builder generates monitoring, alerting, and timeout code from these. Without them, the Builder would have to guess or skip observability. |
-| 15 | Single source of truth post-build | `impl_docs/` committed to agent Git repo; `spec.yaml` retired | Eliminates dual-spec drift. `spec.yaml` is strictly Day-0 intake. Day-2 enhancements operate directly on `impl_docs/*.yaml` via Git PR or Chainlit, avoiding competing sources of truth. |
+| 15 | Single source of truth post-build | `impl_docs/` committed to agent Git repo; `spec.yaml` retired | Eliminates dual-spec drift. `spec.yaml` is strictly Day-0 intake. Day-2 enhancements operate directly on `impl_docs/*.yaml` via Git PR or Streamlit UI, avoiding competing sources of truth. |
 | 16 | Leaf Coder hook fields (`processing.tools[].handler`, `processing.logic_description`) | Explicit YAML tool hooks for bespoke imperative logic | Preserves mathematical determinism in orchestration skeleton compilation while allowing isolated LLM synthesis for custom tools, prompt templates, and verifiers. |
 | 17 | Agentic Processing Paradigms | Declared in `stage.yaml` (`processing.processing_type: llm_reasoning | deterministic_tool | human_gate`) | Replaces Layer 3 bulk DataFrame execution modes (`batch`, `chunked`, `row`). LLM reasoning stages declare model tiers, Instructor output schemas, and prompt template refs; deterministic tool stages bind `@tool` definitions; human gates configure review pauses. |
 | 18 | Layer 2 DDLC AI Agent Modeling | Canonical reference agent: `dbt_pipeline_builder_agent` | Resolves the Layer collapse problem by cleanly separating Layer 2 (AI agents that build/operate data pipelines) from Layer 3 (the data pipelines themselves). Contracts define typed agent state and engineering artifacts (Pydantic/Instructor models), tools are agentic functions (`inspect_schema`, `run_dbt_compile`, `create_pr`), and telemetry tracks LLM token usage, spans, and human decisions natively. |

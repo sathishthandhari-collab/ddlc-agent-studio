@@ -62,7 +62,7 @@ The studio decouples developer interaction, factory synthesis, knowledge retriev
 ┌─────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 │                                            PRESENTATION LAYER                                           │
 │                                                                                                         │
-│              Chainlit UI (Conversational Chat, Human Gate Approvals, Streaming Telemetry)               │
+│       Streamlit UI (Multi-Page Studio, Human Gate Forms, Checkpoint Inspector, Agent Catalog)         │
 │                                    GitOps CLI (dcm validate / plan / apply)                             │
 └───────────────────────────────────────────────────┬─────────────────────────────────────────────────────┘
                                                     │
@@ -180,7 +180,7 @@ flowchart TD
 
 ### 3.2 The Enhancement Lifecycle (Iterative Change Flow)
 
-When an existing DDLC agent needs modification (e.g., adding a stage, updating a schema, or changing SLAs), the Meta-Agent enters the **Maintenance Flow**. Following **Decision 20**, `spec.yaml` was retired post-build; developers submit changes by editing `impl_docs/*.yaml` directly (GitOps PR) or describing changes in Chainlit:
+When an existing DDLC agent needs modification (e.g., adding a stage, updating a schema, or changing SLAs), the Meta-Agent enters the **Maintenance Flow**. Following **Decision 20**, `spec.yaml` was retired post-build; developers submit changes by editing `impl_docs/*.yaml` directly (GitOps PR) or describing changes in the Streamlit UI:
 
 ```
                        ┌──────────────────────────────┐
@@ -278,7 +278,7 @@ ddlc-agent-studio/
 │   │   ├── coordinator/             # LangGraph state machine & deterministic routing
 │   │   ├── specialists/             # LLM domain nodes (Spec Analyst, Builder, etc.)
 │   │   ├── state/                   # Blackboard schemas & projection mappers
-│   │   └── ui/                      # Chainlit UI application and gate handlers
+│   │   └── ui/                      # Streamlit multi-page UI application and gate handlers
 │   │
 │   ├── dcm/                         # DCM Schema Engine CLI & Core
 │   │   ├── compiler.py              # SQLGlot AST schema compiler

@@ -729,7 +729,7 @@ async def test_day0_full_8_phases_and_day2_hotfix_preservation_e2e(
         checkpointer=cp,
         reviewer="e2e-reviewer",
         gate_handler=_approve_gates,
-        stream_to_chainlit=False,
+        stream_to_ui=False,
         notify_fn=lambda _: asyncio.sleep(0),
     )
 
@@ -801,7 +801,7 @@ async def test_day0_full_8_phases_and_day2_hotfix_preservation_e2e(
         target_agent_name="dbt_pipeline_builder_agent",
         change_request=ChangeRequestContext(
             request_text="Add non_null assertion verification in dry_run stage",
-            intake_source="chainlit_chat",
+            intake_source="streamlit_chat",
             agent_id="dbt_pipeline_builder_agent",
         ),
         baseline_impl_docs=baseline_pkg,
@@ -815,7 +815,7 @@ async def test_day0_full_8_phases_and_day2_hotfix_preservation_e2e(
         mode_label="change",
         reviewer="e2e-reviewer",
         gate_handler=_approve_day2,
-        stream_to_chainlit=False,
+        stream_to_ui=False,
         notify_fn=lambda _: asyncio.sleep(0),
     )
 
@@ -940,7 +940,7 @@ def test_live_postgres_day0_checkpointer_telemetry_catalog_and_rag_e2e(
                     telemetry_handler=telemetry,
                     reviewer="it-suite",
                     gate_handler=_timeout_gate,
-                    stream_to_chainlit=False,
+                    stream_to_ui=False,
                     notify_fn=lambda _: asyncio.sleep(0),
                 )
                 assert paused_res.status == "interrupted", paused_res.error
@@ -966,7 +966,7 @@ def test_live_postgres_day0_checkpointer_telemetry_catalog_and_rag_e2e(
                     is_resume=True,
                     resume_decision={"decision": "approved", "reviewer": "it-suite"},
                     gate_handler=_approve_all,
-                    stream_to_chainlit=False,
+                    stream_to_ui=False,
                     notify_fn=lambda _: asyncio.sleep(0),
                 )
                 assert resumed_res.status == "completed", resumed_res.error

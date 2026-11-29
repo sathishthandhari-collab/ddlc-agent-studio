@@ -357,7 +357,7 @@ This is the same pattern as Terraform (`edit .tf → plan → apply`) and dbt (`
 | **Tool Definitions** | `langchain-core` `@tool` decorator | Already installed as a LangGraph dependency — zero additional cost. Native integration with LangGraph's `ToolNode`. Each node gets a focused set of tools. |
 | **Document Loading** | `langchain-community` document loaders | Pre-built loaders for PDF, web pages, YAML, code, markdown. Used by the RAG ingestion pipeline. |
 | **Text Splitting** | `langchain-text-splitters` | Code-aware, markdown-aware, token-aware chunking for RAG. Genuinely hard to replicate well from scratch. |
-| **Chat UI** | Chainlit | Open-source, built for conversational AI agents. Native LangGraph integration. Human-in-the-loop support (approval buttons, form inputs). Streaming. Session persistence. |
+| **Studio UI** | Streamlit | Open-source multi-page Python web app (`st.navigation`). Chat interface, interactive human-in-the-loop gate forms, checkpoint inspector, and catalog browser without JS boilerplate. |
 
 ### 9.1.1 LangChain — What We Use vs. What We Don't
 
@@ -500,7 +500,7 @@ In concrete terms, building this meta-agent means:
 
 6. **Build the RAG layer** — Document ingestion pipeline (LangChain loaders + splitters), embedding storage (LiteLLM + pgvector), retrieval functions.
 
-7. **Build the Chainlit interface** — Chat UI that connects to LangGraph, renders streaming responses, presents approval gates as interactive elements.
+7. **Build the Streamlit interface** — Multi-page studio UI (`Build`, `Catalog`, `Checkpoint`, `Help`) that connects to LangGraph, displays step updates, and presents approval gates as interactive forms/buttons.
 
 8. **Build the spec template** — The YAML template users fill in to describe their agent.
 
@@ -520,7 +520,7 @@ This document deliberately does not cover:
 - **How the builder generates code** — That is a compiler/generator design question
 - **The spec template fields** — That is a design specification
 - **Postgres schema design** — That is architecture
-- **Chainlit UI layout** — That is a design specification
+- **Streamlit UI layout** — That is a design specification
 - **Specific tool implementations** — That is architecture
 - **Containerization and deployment** — That is post-MVP
 
@@ -541,7 +541,7 @@ All approach-level decisions made during this phase:
 | 5 | Document loading (RAG) | `langchain-community` loaders | Pre-built for 100+ formats. Used in RAG ingestion pipeline. |
 | 6 | Text splitting (RAG) | `langchain-text-splitters` | Code-aware, markdown-aware, token-aware chunking. Small focused package. Hard to replicate well. |
 | 7 | LangChain scope | Utility library only | Use `langchain-core` (tools), `langchain-text-splitters` (chunking), `langchain-community` (loaders). Do NOT use chains, agents, LCEL, memory, LLM wrappers, or full RAG chains. |
-| 8 | Chat UI | Chainlit | Open-source, agent-native, LangGraph integration, human-in-the-loop support. |
+| 8 | Studio UI | Streamlit | Open-source pure-Python multi-page UI (`st.navigation`, `st.chat_message`, `st.form`), interactive gate support, low frontend overhead. |
 | 9 | Model strategy | Tiered | Open-source for bulk work, Gemini for heavy reasoning. Per-node config via LiteLLM. |
 | 10 | Generated agent runtime | Spec-dependent | LangGraph for complex agents, Python + LiteLLM for simple ones. Builder decides based on impl doc. |
 | 11 | Spec input format | Predefined YAML template | User fills template. Minimizes LLM interpretation. Pydantic-validated. |
